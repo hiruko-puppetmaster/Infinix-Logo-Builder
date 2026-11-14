@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+extracted/
+logo_modified.bin
+logo_fastboot.bin

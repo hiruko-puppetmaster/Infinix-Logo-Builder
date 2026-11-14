@@ -1,0 +1,60 @@
+name: Build Safe Infinix logo.bin
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      unpack_only:
+        description: 'Only extract PNG previews from stock logo.bin without modifying'
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  repack-logo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install pillow numpy
+
+      - name: Locate files and build modified logo.bin
+        run: |
+          if [ ! -f "logo.bin" ]; then
+            echo "Error: logo.bin not found in repository root!"
+            exit 1
+          fi
+
+          if [ "${{ inputs.unpack_only }}" == "true" ]; then
+            python3 scripts/modify_logo.py --logo logo.bin --image custom_logo.png --unpack-only
+          else
+            IMG_FILE=$(find . -maxdepth 1 -type f \( -iname "custom_logo.*" -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" \) | head -n 1)
+            if [ -z "$IMG_FILE" ]; then
+              echo "Error: No custom image (.png/.jpg/.jpeg) found in repository root!"
+              exit 1
+            fi
+            echo "Using replacement image: $IMG_FILE"
+            python3 scripts/modify_logo.py \
+              --logo logo.bin \
+              --image "$IMG_FILE" \
+              --out logo_modified.bin \
+              --out-fastboot logo_fastboot.bin
+          fi
+
+      - name: Upload modified logo.bin & extracted previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: infinix-logo-package
+          path: |
+            logo_modified.bin
+            logo_fastboot.bin
+            extracted/
+          if-no-files-found: error
